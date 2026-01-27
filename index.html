@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GDSTC K/HAUSA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .navy-bg { background-color: #1a365d; }
+        .gold-text { color: #c5a059; }
+        .gold-bg { background-color: #c5a059; }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Custom Animations */
+        .fade-in { opacity: 0; transform: translateY(20px); }
+    </style>
+</head>
+<body class="bg-slate-50">
+
+    <section id="landing-page" class="relative h-screen flex items-center justify-center overflow-hidden">
+        <div class="absolute inset-0 z-0">
+            <img src="https://images.unsplash.com/photo-1541339907198-e08756ebafe3?auto=format&fit=crop&q=80" 
+                 class="w-full h-full object-cover brightness-[0.3]" alt="Campus Background">
+        </div>
+        
+        <div class="relative z-10 text-center px-6">
+            <h1 class="text-white text-5xl md:text-7xl font-bold mb-6 fade-in">GOVERNMENT DAY SCIENCE TECHNICAL COLLEGE KAFIN-HAUSA</h1>
+            <p class="text-slate-200 text-xl mb-10 max-w-2xl mx-auto fade-in">Experience a seamless academic journey with our high-end result management system.</p>
+            <div class="space-x-4 fade-in">
+                <button onclick="scrollToLogin()" class="gold-bg text-white px-8 py-3 rounded-lg font-bold hover:scale-105 transition-transform">Get Started</button>
+                <button class="border border-white text-white px-8 py-3 rounded-lg font-bold hover:bg-white hover:text-navy">Learn More</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="login-section" class="py-20 px-6 min-h-screen flex flex-col items-center justify-center bg-slate-100 hidden">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden glass">
+            <div class="flex text-center font-bold">
+                <button onclick="switchTab('Student')" id="tab-Student" class="flex-1 py-4 bg-navy text-white transition-all">Student</button>
+                <button onclick="switchTab('Staff')" id="tab-Staff" class="flex-1 py-4 text-slate-500 hover:bg-slate-50 transition-all">Staff</button>
+                <button onclick="switchTab('Admin')" id="tab-Admin" class="flex-1 py-4 text-slate-500 hover:bg-slate-50 transition-all">Admin</button>
+            </div>
+            
+            <form id="loginForm" class="p-8 space-y-6">
+                <h2 id="loginTitle" class="text-2xl font-bold text-[#1a365d] text-center">Student Login</h2>
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Identification Number</label>
+                    <input type="text" id="userID" required class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-navy outline-none" placeholder="e.g. 2024/001">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Access Password</label>
+                    <input type="password" id="userPass" required class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-navy outline-none" placeholder="••••••••">
+                </div>
+                <button type="button" onclick="handleLogin()" class="w-full bg-navy text-white py-3 rounded-lg font-bold hover:bg-blue-900 transition-colors">Login to Portal</button>
+            </form>
+        </div>
+    </section>
+
+    <main id="dashboard" class="hidden min-h-screen bg-slate-50 p-6">
+        <nav class="flex justify-between items-center mb-10 bg-white p-4 rounded-xl shadow-sm">
+            <span class="text-xl font-bold text-navy">GDSTC K/HAUSA</span>
+            <button onclick="logout()" class="text-red-500 font-semibold">Logout</button>
+        </nav>
+
+        <div id="dashboard-content" class="max-w-6xl mx-auto">
+            </div>
+    </main>
+
+    <script>
+        // REPLACE THIS URL WITH YOUR DEPLOYED GOOGLE APPS SCRIPT URL
+        const API_URL = 'https://script.google.com/macros/s/AKfycbzQ_ZGlrvcL1mjMJGbJsmIGw2JM6RpN3bGiYWKI09VQssRsL29jWe8qNB7dgJckIB1jtg/exec';
+        
+        let currentRole = 'Student';
+         
+/**
+ * Automates the URL parameter attachment
+ * @param {string} sheetName - The tab name (Users, Students, or Results)
+ * @param {string} action - 'read' is default
+ */
+async function apiRequest(sheetName, action = 'read') {
+    try {
+        // This builds the string: YOUR_URL?action=read&sheet=Users
+        const url = `${API_URL}?action=${action}&sheet=${sheetName}`;
+        
+        const response = await fetch(url);
+        const data = await response.json();
+        
+        // Safety check: if the sheet wasn't found, let us know immediately
+        if (data.error) {
+            console.error("Database Error:", data.error);
+            return null;
+        }
+        
+        return data;
+    } catch (err) {
+        console.error("Connection failed:", err);
+        return null;
+    }
+}
+
+
+
+
+        // 1. Navigation Logic
+        function scrollToLogin() {
+            document.getElementById('landing-page').classList.add('hidden');
+            document.getElementById('login-section').classList.remove('hidden');
+            gsap.from("#login-section", { opacity: 0, duration: 1 });
+        }
+
+        function switchTab(role) {
+            currentRole = role;
+            document.querySelectorAll('#login-section button').forEach(btn => {
+                btn.classList.remove('bg-navy', 'text-white');
+                btn.classList.add('text-slate-500');
+            });
+            document.getElementById(`tab-${role}`).classList.add('bg-navy', 'text-white');
+            document.getElementById('loginTitle').innerText = `${role} Login`;
+        }
+
+        // 2. Authentication Logic
+        async function handleLogin() {
+            const id = document.getElementById('userID').value;
+            const pass = document.getElementById('userPass').value;
+
+            if(!id || !pass) return alert("Fill all fields");
+
+            try {
+                // Fetch users from Google Sheet 'Users' tab
+                const response = await fetch(`${API_URL}?action=read&sheet=Users`);
+                const users = await response.json();
+
+                const user = users.find(u => u.ID === id && u.Password === pass && u.Role === currentRole);
+
+                if (user) {
+                    localStorage.setItem('user', JSON.stringify(user));
+                    showDashboard(user);
+                } else {
+                    alert("Invalid information malam");
+                }
+            } catch (err) {
+                alert(" College Database Connection Error, Try again");
+            }
+        }
+
+        // 3. Dashboard Router
+        function showDashboard(user) {
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            
+            const content = document.getElementById('dashboard-content');
+            
+            if (user.Role === 'Staff') {
+                renderStaffDashboard(content);
+            } else if (user.Role === 'Student') {
+                renderStudentDashboard(content, user);
+            }
+        }
+
+        // 4. Staff Dashboard Interface
+        function renderStaffDashboard(container) {
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+                    <div class="glass p-6 rounded-xl shadow-lg border-t-4 border-navy">
+                        <h3 class="text-xl font-bold mb-4">Search Student Profile</h3>
+                        <div class="space-y-4">
+                            <input type="text" id="searchID" class="w-full p-2 border rounded" placeholder="Student ID">
+                            <input type="number" id="searchYear" class="w-full p-2 border rounded" placeholder="Admission Year">
+                            <button onclick="staffSearch()" class="bg-navy text-white px-4 py-2 rounded">Search</button>
+                        </div>
+                    </div>
+                      
+
+<div class="mb-6">
+    <div class="relative">
+        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+        </span>
+        <input type="text" id="liveSearchInput" onkeyup="filterStudentTable()" 
+               placeholder="Search by student name or ID..." 
+               class="w-full pl-10 pr-4 py-3 border-2 border-slate-200 rounded-xl focus:border-navy outline-none transition-all">
+    </div>
+</div>
+
+
+                    <div class="glass p-6 rounded-xl shadow-lg border-t-4 border-emerald-500">
+                        <h3 class="text-xl font-bold mb-4">Class Grading (3x3 Arms)</h3>
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="selClass" class="p-2 border rounded">
+                                <option>JSS1</option><option>JSS2</option><option>JSS3</option>
+                            </select>
+                            <select id="selArm" class="p-2 border rounded">
+                                <option>A</option><option>B</option><option>C</option>
+                            </select>
+                        </div>
+                        <button onclick="loadClassTable()" class="w-full mt-4 bg-emerald-600 text-white py-2 rounded">Load Class List</button>
+                    </div>
+                </div>
+                <div id="results-table-area" class="bg-white p-6 rounded-xl shadow overflow-x-auto"></div>
+            `;
+        }
+
+        async function staffSearch() {
+            const id = document.getElementById('searchID').value;
+            const year = document.getElementById('searchYear').value;
+            const response = await fetch(`${API_URL}?action=read&sheet=Students`);
+            const students = await response.json();
+            const s = students.find(x => x.ID === id && x.YearOfAdmission === year);
+            if(s) alert(`Profile Found: ${s.Name} | Class: ${s.Class}${s.Arm}`);
+            else alert("Student not found");
+        }
+
+        function logout() {
+            localStorage.clear();
+            location.reload();
+        }
+
+        // Initialize GSAP Animations
+        window.onload = () => {
+            gsap.to(".fade-in", { opacity: 1, y: 0, duration: 1, stagger: 0.3 });
+        }
+
+        // --- STAFF: Load Class List for Grading ---
+async function loadClassList() {
+    const cls = document.getElementById('selClass').value; // SS1, SS2, etc.
+    const arm = document.getElementById('selArm').value;     // Construction, Electrical, or Computer Craft/Sciece
+    const tableArea = document.getElementById('results-table-area');
+
+    tableArea.innerHTML = '<p class="text-center">Loading students...</p>';
+
+    try {
+        const students = await apiRequest('Students');
+        // Filter students by the selected Class and Arm
+        const filtered = students.filter(s => s.Class === cls && s.Arm === arm);
+
+        if (filtered.length === 0) {
+            tableArea.innerHTML = '<p class="text-red-500">No students found in this class/arm.</p>';
+            return;
+        }
+
+        let html = `
+            <table class="w-full text-left border-collapse bg-white rounded-lg overflow-hidden shadow">
+                <thead class="bg-navy text-white">
+                    <tr>
+                        <th class="p-4">Student Name</th>
+                        <th class="p-4">ID</th>
+                        <th class="p-4">CA (40)</th>
+                        <th class="p-4">Exam (60)</th>
+                        <th class="p-4">Action</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+        filtered.forEach(s => {
+            html += `
+                <tr class="border-b hover:bg-slate-50">
+                    <td class="p-4 font-semibold">${s.Name}</td>
+                    <td class="p-4 text-sm text-slate-500">${s.ID}</td>
+                    <td class="p-4"><input type="number" id="ca-${s.ID}" max="40" class="w-20 p-2 border rounded" placeholder="0-40"></td>
+                    <td class="p-4"><input type="number" id="ex-${s.ID}" max="60" class="w-20 p-2 border rounded" placeholder="0-60"></td>
+                    <td class="p-4">
+                        <button onclick="submitScore('${s.ID}', '${s.Name}', '${s.Class}', '${s.Arm}')" 
+                                class="bg-gold-bg text-white px-4 py-2 rounded-md hover:opacity-90 transition">
+                            Save
+                        </button>
+                    </td>
+                </tr>`;
+        });
+        tableArea.innerHTML = html + `</tbody></table>`;
+    } catch (err) {
+        tableArea.innerHTML = '<p class="text-red-500">Error loading class data.</p>';
+    }
+}
+
+
+let html = `
+    <div class="bg-white p-4 mb-4 rounded-lg shadow-sm border border-slate-200">
+        <label class="font-bold text-navy mr-2">Select Subject:</label>
+        <select id="currentSubject" class="p-2 border rounded">
+            <option>Mathematics</option>
+            <option>English Language</option>
+            <option>Basic Science</option>
+            <option>Agric Science</option>
+        </select>
+    </div>
+    <table class="w-full text-left border-collapse bg-white rounded-lg overflow-hidden shadow">
+    ...
+`;
+
+// --- STAFF: Submit Single Score to Google Sheets ---
+async function submitScore(id, name, cls, arm) {
+    const caValue = document.getElementById(`ca-${id}`).value;
+    const exValue = document.getElementById(`ex-${id}`).value;
+    const subject = "Mathematics"; // In a full version, this would be a dropdown selection
+
+    if (!caValue || !exValue) return alert("Please enter both CA and Exam scores.");
+
+    const payload = {
+        action: 'updateScore',
+        sheet: 'Results',
+        studentId: id,
+        name: name,
+        class: cls,
+        arm: arm,
+        subject: subject,
+        ca: caValue,
+        exam: exValue
+    };
+
+    try {
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (result.status === "Success") {
+            alert(`Score saved for ${name}`);
+        }
+    } catch (err) {
+        alert("Failed to save score. Check internet connection.");
+    }
+}
+
+async function loadStudentResults(studentID) {
+    const container = document.getElementById('dashboard-content');
+    
+    try {
+        const results = await apiRequest('Results');
+        // Filter results only for the logged-in student
+        const myResults = results.filter(r => r.ID === studentID);
+
+        let resultHTML = `
+            <div class="glass p-8 rounded-2xl shadow-xl max-w-4xl mx-auto">
+                <div class="flex justify-between items-center mb-8 border-b pb-4">
+                    <h2 class="text-3xl font-bold text-navy">Academic Progress</h2>
+                    <button onclick="window.print()" class="bg-navy text-white px-4 py-2 rounded">Print Result</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                    <p><strong>Student ID:</strong> ${studentID}</p>
+                    <p><strong>Session:</strong> 2025/2026</p>
+                </div>
+                <table class="w-full text-left">
+                    <tr class="bg-slate-100 font-bold">
+                        <th class="p-3">Subject</th>
+                        <th class="p-3">CA (40)</th>
+                        <th class="p-3">Exam (60)</th>
+                        <th class="p-3">Total (100)</th>
+                        <th class="p-3">Grade</th>
+                    </tr>`;
+
+        myResults.forEach(r => {
+            const total = parseInt(r.CA) + parseInt(r.Exam);
+            let grade = total >= 70 ? 'A' : total >= 60 ? 'B' : total >= 50 ? 'C' : 'F';
+            
+            resultHTML += `
+                <tr class="border-b">
+                    <td class="p-3 font-medium">${r.Subject}</td>
+                    <td class="p-3">${r.CA}</td>
+                    <td class="p-3">${r.Exam}</td>
+                    <td class="p-3 font-bold text-navy">${total}</td>
+                    <td class="p-3"><span class="px-2 py-1 rounded ${grade==='F'?'bg-red-100 text-red-600':'bg-green-100 text-green-600'}">${grade}</span></td>
+                </tr>`;
+        });
+
+        container.innerHTML = resultHTML + `</table></div>`;
+    } catch (err) {
+        container.innerHTML = '<p>Error loading your results.</p>';
+    }
+}
+
+async function handleLogin() {
+    const id = document.getElementById('userID').value;
+    const pass = document.getElementById('userPass').value;
+
+    const users = await apiRequest('Users');
+    const user = users.find(u => u.ID === id && u.Password === pass && u.Role === currentRole);
+
+    if (user) {
+        document.getElementById('login-section').classList.add('hidden');
+        document.getElementById('dashboard').classList.remove('hidden');
+        
+        if (user.Role === 'Staff') {
+            renderStaffDashboard(document.getElementById('dashboard-content'));
+        } else if (user.Role === 'Student') {
+            loadStudentResults(user.ID);
+        }
+    } else {
+        alert("Access Denied: Invalid Credentials");
+    }
+}
+
+function filterStudentTable() {
+    // 1. Get the search text
+    const input = document.getElementById("liveSearchInput");
+    const filter = input.value.toLowerCase();
+    
+    // 2. Get the table rows
+    const tableArea = document.getElementById("results-table-area");
+    const rows = tableArea.getElementsByTagName("tr");
+
+    // 3. Loop through all rows (starting from index 1 to skip header)
+    for (let i = 1; i < rows.length; i++) {
+        const nameCell = rows[i].getElementsByTagName("td")[0]; // Name column
+        const idCell = rows[i].getElementsByTagName("td")[1];   // ID column
+        
+        if (nameCell || idCell) {
+            const nameText = nameCell.textContent || nameCell.innerText;
+            const idText = idCell.textContent || idCell.innerText;
+            
+            // Check if name or ID contains the search text
+            if (nameText.toLowerCase().indexOf(filter) > -1 || idText.toLowerCase().indexOf(filter) > -1) {
+                rows[i].style.display = ""; // Show
+            } else {
+                rows[i].style.display = "none"; // Hide
+            }
+        }
+    }
+}
+
+
+
+function renderAdminDashboard(container) {
+    container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="glass p-6 rounded-2xl shadow-lg border-t-4 border-gold-bg">
+                <h3 class="text-xl font-bold text-navy mb-6">Register New User</h3>
+                <div class="space-y-4">
+                    <input type="text" id="newID" placeholder="ID (e.g. STAFF05)" class="w-full p-3 border rounded-lg">
+                    <input type="text" id="newName" placeholder="Full Name" class="w-full p-3 border rounded-lg">
+                    <input type="password" id="newPass" placeholder="Password" class="w-full p-3 border rounded-lg">
+                    <select id="newRole" class="w-full p-3 border rounded-lg">
+                        <option value="Student">Student</option>
+                        <option value="Staff">Staff</option>
+                        <option value="Admin">Admin</option>
+                    </select>
+                    <button onclick="addUserToDatabase()" class="w-full bg-navy text-white py-3 rounded-lg font-bold hover:bg-slate-800">
+                        Create Account
+                    </button>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 glass p-6 rounded-2xl shadow-lg">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-navy">Existing Users</h3>
+                    <button onclick="loadUserList()" class="text-sm text-navy underline">Refresh List</button>
+                </div>
+                <div id="admin-user-list" class="overflow-y-auto max-h-[500px]">
+                    <p class="text-slate-400">Click refresh to load users...</p>
+                </div>
+            </div>
+        </div>
+    `;
+    loadUserList(); // Load users automatically when dashboard opens
+}
+
+async function addUserToDatabase() {
+    const id = document.getElementById('newID').value;
+    const name = document.getElementById('newName').value;
+    const pass = document.getElementById('newPass').value;
+    const role = document.getElementById('newRole').value;
+
+    if (!id || !name || !pass) return alert("Please fill all fields");
+
+    const payload = {
+        action: 'bulkUpload',
+        sheet: 'Users',
+        data: [[id, pass, role, name]] // Notice the double brackets for a single row
+    };
+
+    try {
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (result.status.includes("Successful")) {
+            alert("User Registered Successfully!");
+            loadUserList(); // Refresh the table
+        }
+    } catch (err) {
+        alert("Error adding user.");
+    }
+}
+
+
+async function loadUserList() {
+    const listDiv = document.getElementById('admin-user-list');
+    const users = await apiRequest('Users');
+    
+    if (!users) return;
+
+    let html = `
+        <table class="w-full text-left">
+            <thead>
+                <tr class="text-slate-500 border-b">
+                    <th class="pb-3">Name/ID</th>
+                    <th class="pb-3">Role</th>
+                    <th class="pb-3">Password</th>
+                </tr>
+            </thead>
+            <tbody>`;
+
+    users.forEach(user => {
+        const roleColor = user.Role === 'Admin' ? 'bg-purple-100 text-purple-700' : 
+                          user.Role === 'Staff' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700';
+        
+        html += `
+            <tr class="border-b">
+                <td class="py-4">
+                    <div class="font-bold">${user.Name}</div>
+                    <div class="text-xs text-slate-400">${user.ID}</div>
+                </td>
+                <td class="py-4">
+                    <span class="px-2 py-1 rounded text-xs font-bold ${roleColor}">${user.Role}</span>
+                </td>
+                <td class="py-4 text-slate-400 font-mono text-sm">${user.Password}</td>
+            </tr>`;
+    });
+
+    listDiv.innerHTML = html + `</tbody></table>`;
+}
+
+
+function showDashboard(user) {
+    document.getElementById('login-section').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+    const content = document.getElementById('dashboard-content');
+    
+    if (user.Role === 'Admin') {
+        renderAdminDashboard(content);
+    } else if (user.Role === 'Staff') {
+        renderStaffDashboard(content);
+    } else {
+        loadStudentResults(user.ID);
+    }
+}
+
+
+
+
+    </script>
+</body>
+</html>
